@@ -9,7 +9,22 @@ const state = {
   polling: null,
 };
 
+const nativeApp = window.AndroidBridge && window.CarPlayNative ? window.CarPlayNative : null;
+
 async function api(path, options = {}) {
+  if (nativeApp) {
+    const method = options.method || "GET";
+    let body = null;
+    if (options.body) {
+      try { body = JSON.parse(options.body); } catch (err) { body = options.body; }
+    }
+    const result = await nativeApp.request(path, method, body);
+    const data = result.data || {};
+    if (!result.ok && !data.message) {
+      throw new Error(data.error || "Falha no Android");
+    }
+    return data;
+  }
   const resp = await fetch(path, {
     headers: { "Content-Type": "application/json" },
     ...options,
@@ -56,6 +71,22 @@ function renderStatus() {
   const dot = $("#dot");
   const label = $("#stateLabel");
   const meta = $("#stateMeta");
+
+  if (bridge.mode === "android") {
+    dot.className = "dot ok";
+    label.textContent = "Pronto";
+    meta.textContent = "no aparelho";
+    $(".eyebrow").textContent = "No aparelho";
+    $("#heroTitle").textContent = "Modo carro";
+    $("#heroSub").textContent = "Tudo roda neste aparelho: YouTube, espelhamento e ajustes. Sem placa e sem servidor.";
+    $(".hero-actions").hidden = true;
+    const mirrorNow = state.mirror || {};
+    const badgeMirror = $("#mirrorState");
+    badgeMirror.textContent = mirrorNow.url ? "Pronto" : "Desligado";
+    badgeMirror.className = "badge" + (mirrorNow.url ? " ok" : "");
+    syncMirrorFrame();
+    return;
+  }
 
   dot.className = "dot";
   if (bridge.mock) {
@@ -219,7 +250,7 @@ function syncMirrorFrame() {
   const frame = $("#mirrorFrame");
   const empty = $("#mirrorEmpty");
   const url = (cfg && cfg.mirror && cfg.mirror.url) || mirror.url || "";
-  const ready = Boolean(mirror.running || mirror.reachable);
+  const ready = Boolean(mirror.running || mirror.reachable || (cfg && cfg.mode === "android" && url));
 
   if (!ready) {
     frame.removeAttribute("src");
@@ -284,6 +315,8 @@ async function loadConfig() {
     const cfg = await api("/api/config");
     state.config = cfg;
     const form = $("#settingsForm");
+    const isAndroid = cfg.mode === "android";
+    $$("[data-pi]").forEach((el) => { el.hidden = isAndroid; });
     form.elements["bridge.transport"].value = cfg.bridge.transport || "wired";
     form.elements["bridge.command"].value = (cfg.bridge.command || []).join(" ");
     form.elements["bridge.autostart"].value = String(cfg.bridge.autostart !== false);
@@ -318,7 +351,7 @@ $("#settingsForm").addEventListener("submit", async (event) => {
       method: "POST",
       body: JSON.stringify(patch),
     });
-    state.config = data.config;
+    state.config = data.config || data;
     $("#saveStatus").textContent = "Salvo. Reinicie a sessão para aplicar o motor.";
     toast("Configuração salva");
     loadConfig();
