@@ -352,7 +352,7 @@ $("#settingsForm").addEventListener("submit", async (event) => {
       body: JSON.stringify(patch),
     });
     state.config = data.config || data;
-    $("#saveStatus").textContent = "Salvo. Reinicie a sessão para aplicar o motor.";
+    $("#saveStatus").textContent = nativeApp ? "Salvo no aparelho." : "Salvo. Reinicie a sessão para aplicar o motor.";
     toast("Configuração salva");
     loadConfig();
   } catch (err) {
