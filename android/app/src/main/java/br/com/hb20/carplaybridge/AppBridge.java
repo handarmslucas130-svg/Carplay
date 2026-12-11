@@ -54,6 +54,8 @@ public class AppBridge {
         try {
             bridge.put("mode", "android");
             bridge.put("transport", "device");
+            bridge.put("engine", "auto");
+            bridge.put("detected", new JSONArray());
             bridge.put("autostart", p.getBoolean("autostart", true));
             bridge.put("running", true);
             bridge.put("connected", false);

@@ -31,6 +31,19 @@ O workflow roda com **Node.js 24** (`actions/setup-node` com `node-version: '24'
 `package.json` pede `"node": ">=24"`. Ele confere a interface, testa a ponte nativa,
 compila com Gradle 8.7 e publica o APK.
 
+## Motor automático
+
+Em **Ajustes → Motor CarPlay**, a opção **Automático (detectar)** é o padrão. O app
+procura motores conhecidos (`orangecar`, `carplayd`, `cpplay`, `carplay`) no PATH e em
+`/opt/orangecar`, `/opt/carplayd`, `/usr/local/bin`, `/usr/bin` e `~/.local/bin`. O
+primeiro encontrado inicia sozinho, com o log em **Diagnóstico**.
+
+Se nada for encontrado, o app continua funcionando e avisa nos Ajustes. Para usar um
+motor fora dessa lista, escolha **Comando manual** e escreva o comando completo.
+**Desligado** impede o motor de iniciar.
+
+No APK Android o motor não é usado: a interface e o YouTube rodam no próprio aparelho.
+
 ## Instalar e usar
 
 1. Instale `CarPlayBridge.apk` no aparelho.
