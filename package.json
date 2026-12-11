@@ -1,0 +1,12 @@
+{
+  "name": "carplay-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interface de tela para a central do HB20S e app Android de controle",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check:web": "node tools/check-web.mjs"
+  }
+}
