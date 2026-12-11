@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CarPlay Bridge</string>
+    <string name="setup_address_label">Endereço da placa na rede local</string>
+    <string name="setup_address_hint">192.168.1.50:3001</string>
+    <string name="setup_save">Salvar e conectar</string>
+    <string name="setup_test">Testar</string>
+    <string name="setup_hint">Segure a tela para trocar o endereço.</string>
+    <string name="setup_required">Informe o endereço da placa.</string>
+    <string name="setup_offline">Não foi possível abrir a placa. Confira o endereço e se o app está ligado.</string>
+</resources>
