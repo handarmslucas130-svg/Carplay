@@ -90,13 +90,13 @@
 
       <section class="view" id="view-settings" hidden>
         <form id="settingsForm" class="settings">
-          <label>Transporte
+          <label data-pi>Transporte
             <select name="bridge.transport">
               <option value="wired">Cabo USB</option>
               <option value="wireless">Bluetooth + Wi-Fi</option>
             </select>
           </label>
-          <label>Comando do motor CarPlay
+          <label data-pi>Comando do motor CarPlay
             <input name="bridge.command" placeholder="/opt/orangecar/carplay --transport wired" />
           </label>
           <label>Iniciar com o carro
@@ -128,6 +128,7 @@
 
     <div class="toast" id="toast" hidden></div>
   </div>
+  <script src="native.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
