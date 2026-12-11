@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -31,6 +32,7 @@ WEB_DIR = os.path.join(ROOT, "web")
 DEFAULT_CONFIG = {
     "app": {"title": "HB20S CarPlay Bridge", "host": "127.0.0.1", "port": 3001},
     "bridge": {
+        "engine": "auto",
         "command": [],
         "workdir": "",
         "transport": "wired",
@@ -53,6 +55,61 @@ DEFAULT_CONFIG = {
     },
     "ui": {"screen": "1280x480", "rotate": 0},
 }
+
+
+ENGINE_CANDIDATES = (
+    {"id": "orangecar", "name": "OrangeCar", "binaries": ("orangecar", "orange-carplay")},
+    {"id": "carplayd", "name": "carplayd", "binaries": ("carplayd",)},
+    {"id": "cpplay", "name": "cpplay", "binaries": ("cpplay",)},
+    {"id": "carplay", "name": "carplay", "binaries": ("carplay",)},
+)
+
+_DETECT_CACHE = {"at": 0.0, "items": []}
+_DETECT_LOCK = threading.Lock()
+
+
+def _is_exec(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def detect_engines(max_age=10.0):
+    """Procura motores CarPlay conhecidos no PATH e em pastas comuns."""
+    now = time.time()
+    with _DETECT_LOCK:
+        if now - _DETECT_CACHE["at"] < max_age:
+            return list(_DETECT_CACHE["items"])
+    folders = (
+        os.path.join(ROOT, "engine"),
+        "/opt/orangecar",
+        "/opt/carplayd",
+        "/usr/local/bin",
+        "/usr/bin",
+        os.path.expanduser("~/.local/bin"),
+    )
+    found = []
+    seen = set()
+    for engine in ENGINE_CANDIDATES:
+        path = None
+        for binary in engine["binaries"]:
+            path = shutil.which(binary)
+            if path:
+                break
+        if not path:
+            for folder in folders:
+                for binary in engine["binaries"]:
+                    candidate = os.path.join(folder, binary)
+                    if _is_exec(candidate):
+                        path = candidate
+                        break
+                if path:
+                    break
+        if path and os.path.realpath(path) not in seen:
+            seen.add(os.path.realpath(path))
+            found.append({"id": engine["id"], "name": engine["name"], "path": path})
+    with _DETECT_LOCK:
+        _DETECT_CACHE["at"] = now
+        _DETECT_CACHE["items"] = found
+    return list(found)
 
 
 def deep_merge(base, extra):
@@ -159,8 +216,44 @@ class Bridge:
                 "transport": cfg["bridge"]["transport"],
                 "mock": self.mock,
                 "autostart": cfg["bridge"]["autostart"],
+                "engine": cfg["bridge"].get("engine", "auto"),
+                "engines": detect_engines(),
+                "engine_name": self._engine_name(cfg["bridge"]),
                 "last_error": self.last_error,
             }
+
+    def _engine_name(self, cfg):
+        mode = str(cfg.get("engine") or "auto")
+        if mode == "auto":
+            detected = detect_engines()
+            return detected[0]["name"] if detected else "auto"
+        if mode == "manual":
+            return "manual"
+        return mode
+
+    # -- motor -----------------------------------------------------------
+    def resolve_engine(self):
+        """Escolhe o motor conforme bridge.engine. Devolve (comando, modo, motores, aviso)."""
+        cfg = self.config.get()["bridge"]
+        mode = str(cfg.get("engine") or "auto")
+        detected = detect_engines()
+        manual = [str(part) for part in (cfg.get("command") or [])]
+        if mode == "off":
+            return None, mode, detected, "Motor desligado nos Ajustes."
+        if mode == "manual":
+            if manual:
+                return manual, mode, detected, ""
+            return None, mode, detected, "Nenhum comando manual salvo."
+        if mode == "auto":
+            if detected:
+                return [detected[0]["path"]], mode, detected, ""
+            if manual:
+                return manual, mode, detected, "Nenhum motor detectado. Usando o comando manual."
+            return None, mode, detected, "Nenhum motor encontrado. Informe o comando manual ou instale um motor."
+        for engine in detected:
+            if engine["id"] == mode:
+                return [engine["path"]], mode, detected, ""
+        return None, mode, detected, "Motor %s nao encontrado." % mode
 
     # -- controle --------------------------------------------------------
     def start(self):
@@ -168,10 +261,11 @@ class Bridge:
             self._append("mock: sessao simulada iniciada")
             return True, "mock"
         cfg = self.config.get()["bridge"]
-        cmd = cfg.get("command") or []
+        cmd, mode, detected, note = self.resolve_engine()
+        if note:
+            self._append("motor: " + note)
         if not cmd:
-            self.last_error = "Nenhum comando configurado em bridge.command"
-            self._append("erro: " + self.last_error)
+            self.last_error = note or "Nenhum comando configurado em bridge.command"
             return False, self.last_error
         with self.lock:
             if self.proc is not None and self.proc.poll() is None:
@@ -180,6 +274,12 @@ class Bridge:
             env.update({str(k): str(v) for k, v in (cfg.get("env") or {}).items()})
             env["CARPLAY_TRANSPORT"] = str(cfg.get("transport", "wired"))
             workdir = cfg.get("workdir") or ROOT
+            if not os.path.isdir(workdir):
+                workdir = ROOT
+            if mode == "auto" and detected:
+                self._append("motor detectado: %s (%s)" % (detected[0]["name"], detected[0]["path"]))
+            elif mode not in ("auto", "manual"):
+                self._append("motor selecionado: %s" % mode)
             try:
                 self.proc = subprocess.Popen(
                     [str(part) for part in cmd],
@@ -199,7 +299,7 @@ class Bridge:
             self.last_error = ""
             self.stopping = False
             proc = self.proc
-            self._append("motor iniciado: pid %d" % proc.pid)
+            self._append("motor iniciado: %s (pid %d)" % (" ".join(cmd), proc.pid))
         threading.Thread(target=self._reader, args=(proc,), daemon=True).start()
         return True, "iniciado"
 
@@ -403,7 +503,11 @@ class Handler(BaseHTTPRequestHandler):
             cfg = CONFIG.get()
             cfg["youtube"]["has_key"] = bool(cfg["youtube"]["api_key"])
             cfg["youtube"].pop("api_key", None)
+            cfg["bridge"]["detected"] = detect_engines()
             return self._json(cfg)
+        if route == "/api/engines":
+            cmd, mode, detected, note = BRIDGE.resolve_engine()
+            return self._json({"mode": mode, "command": cmd, "detected": detected, "note": note})
         if route == "/api/log":
             limit = 200
             try:
@@ -508,9 +612,16 @@ def main():
 
     CONFIG = Config(args.config)
     cfg = CONFIG.get()
-    mock = args.mock or not (cfg["bridge"].get("command") or [])
-    BRIDGE = Bridge(CONFIG, mock=mock)
+    BRIDGE = Bridge(CONFIG, mock=args.mock)
     MIRROR = Mirror(CONFIG)
+    engine_cmd, engine_mode, engine_list, engine_note = BRIDGE.resolve_engine()
+    if not args.mock and not engine_cmd:
+        BRIDGE.mock = True
+    if engine_list:
+        print("motor detectado: %s (%s)" % (engine_list[0]["name"], engine_list[0]["path"]), flush=True)
+    elif engine_mode == "auto" and engine_note:
+        print("motor: " + engine_note, flush=True)
+    mock = BRIDGE.mock
 
     host = args.host or cfg["app"]["host"]
     port = args.port or int(cfg["app"]["port"])
