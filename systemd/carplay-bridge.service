@@ -1,0 +1,17 @@
+[Unit]
+Description=CarPlay Bridge app (interface + supervisor de sessao)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/carplay-bridge
+ExecStart=/usr/bin/python3 /opt/carplay-bridge/server.py --config /etc/carplay-bridge/config.json
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
