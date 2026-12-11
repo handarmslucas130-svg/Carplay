@@ -310,6 +310,40 @@ function splitCommand(text) {
     .filter(Boolean);
 }
 
+// Mostra os motores encontrados no aparelho e escolhe automaticamente.
+function syncEngineFields(cfg) {
+  const form = $("#settingsForm");
+  const select = form.elements["bridge.engine"];
+  const detected = (cfg && cfg.bridge && cfg.bridge.detected) || [];
+  $$("option[data-detected]", select).forEach((opt) => opt.remove());
+  detected.forEach((engine) => {
+    if (["auto", "manual", "off"].includes(engine.id)) return;
+    const opt = document.createElement("option");
+    opt.value = engine.id;
+    opt.textContent = `${engine.name} (detectado)`;
+    opt.dataset.detected = "1";
+    select.append(opt);
+  });
+  if (!["auto", "manual", "off"].includes(select.value) && !detected.some((e) => e.id === select.value)) {
+    select.value = "auto";
+  }
+  $$("[data-engine-manual]").forEach((el) => { el.hidden = select.value !== "manual"; });
+
+  const hint = $("#engineHint");
+  const found = detected.find((e) => e.id === select.value);
+  if (select.value === "auto") {
+    hint.textContent = detected.length
+      ? `Detectado: ${detected[0].name} em ${detected[0].path}.`
+      : "Nenhum motor encontrado. Informe o comando manual se precisar.";
+  } else if (select.value === "manual") {
+    hint.textContent = "Usa o comando salvo no campo abaixo.";
+  } else if (select.value === "off") {
+    hint.textContent = "O motor não inicia. O resto do app continua.";
+  } else {
+    hint.textContent = found ? `Detectado em ${found.path}.` : `Motor ${select.value} não encontrado.`;
+  }
+}
+
 async function loadConfig() {
   try {
     const cfg = await api("/api/config");
@@ -318,6 +352,7 @@ async function loadConfig() {
     const isAndroid = cfg.mode === "android";
     $$("[data-pi]").forEach((el) => { el.hidden = isAndroid; });
     form.elements["bridge.transport"].value = cfg.bridge.transport || "wired";
+    form.elements["bridge.engine"].value = cfg.bridge.engine || "auto";
     form.elements["bridge.command"].value = (cfg.bridge.command || []).join(" ");
     form.elements["bridge.autostart"].value = String(cfg.bridge.autostart !== false);
     form.elements["mirror.url"].value = cfg.mirror.url || "";
@@ -325,11 +360,16 @@ async function loadConfig() {
     form.elements["youtube.api_key"].placeholder = cfg.youtube.has_key
       ? "Chave salva"
       : "AIza…";
+    if (!isAndroid) syncEngineFields(cfg);
     syncMirrorFrame();
   } catch (err) {
     toast(err.message);
   }
 }
+
+$("#settingsForm").elements["bridge.engine"].addEventListener("change", () => {
+  syncEngineFields(state.config);
+});
 
 $("#settingsForm").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -337,6 +377,7 @@ $("#settingsForm").addEventListener("submit", async (event) => {
   const patch = {
     bridge: {
       transport: form.elements["bridge.transport"].value,
+      engine: form.elements["bridge.engine"].value,
       command: splitCommand(form.elements["bridge.command"].value),
       autostart: form.elements["bridge.autostart"].value === "true",
     },
