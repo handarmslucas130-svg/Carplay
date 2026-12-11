@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1016" />
+  <title>CarPlay Bridge</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="dot" aria-hidden="true"></span>
+        <span id="stateLabel">Iniciando…</span>
+        <span class="meta" id="stateMeta"></span>
+      </div>
+      <div class="clock" id="clock">--:--</div>
+    </header>
+
+    <main class="stage">
+      <section class="view" id="view-home">
+        <div class="hero card">
+          <div class="hero-main">
+            <p class="eyebrow">Sessão CarPlay</p>
+            <h1 id="heroTitle">Procurando o carro</h1>
+            <p class="sub" id="heroSub">O motor inicia sozinho no boot. Toque em religar se a tela do carro ficar preta.</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn primary" data-action="restart">Religar sessão</button>
+            <button class="btn ghost" id="toggleBridge">Parar</button>
+          </div>
+        </div>
+
+        <div class="tiles">
+          <button class="tile" data-tab="youtube">
+            <span class="tile-icon">▶</span>
+            <span class="tile-label">YouTube</span>
+          </button>
+          <button class="tile" data-tab="mirror">
+            <span class="tile-icon">⧉</span>
+            <span class="tile-label">Espelhar tela</span>
+          </button>
+          <button class="tile" data-tab="log">
+            <span class="tile-icon">⌘</span>
+            <span class="tile-label">Diagnóstico</span>
+          </button>
+          <button class="tile" data-tab="settings">
+            <span class="tile-icon">⚙</span>
+            <span class="tile-label">Ajustes</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="view" id="view-youtube" hidden>
+        <form class="searchbar" id="searchForm">
+          <input id="searchInput" type="search" inputmode="search" placeholder="Buscar no YouTube" autocomplete="off" />
+          <button class="btn primary" type="submit">Buscar</button>
+        </form>
+        <p class="hint" id="ytHint"></p>
+        <div class="grid" id="ytGrid"></div>
+        <div class="player" id="ytPlayer" hidden>
+          <div class="player-frame">
+            <iframe id="ytFrame" title="YouTube" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+          </div>
+          <button class="btn ghost close" id="ytClose">Fechar vídeo</button>
+        </div>
+      </section>
+
+      <section class="view" id="view-mirror" hidden>
+        <div class="row">
+          <button class="btn primary" id="mirrorStart">Iniciar espelhamento</button>
+          <button class="btn ghost" id="mirrorStop">Parar</button>
+          <span class="badge" id="mirrorState">—</span>
+        </div>
+        <div class="mirror-frame">
+          <iframe id="mirrorFrame" title="Espelhamento"></iframe>
+          <p class="mirror-empty" id="mirrorEmpty">Espelhamento desligado. Ligue o celular no servidor local e toque em iniciar.</p>
+        </div>
+        <p class="hint">O espelhamento abre um servidor local de tela do celular (ws-scrcpy). Configure o endereço em Ajustes.</p>
+      </section>
+
+      <section class="view" id="view-log" hidden>
+        <div class="row">
+          <button class="btn ghost" id="logReload">Atualizar</button>
+          <span class="hint" id="logMeta"></span>
+        </div>
+        <pre class="log" id="logBox"></pre>
+      </section>
+
+      <section class="view" id="view-settings" hidden>
+        <form id="settingsForm" class="settings">
+          <label>Transporte
+            <select name="bridge.transport">
+              <option value="wired">Cabo USB</option>
+              <option value="wireless">Bluetooth + Wi-Fi</option>
+            </select>
+          </label>
+          <label>Comando do motor CarPlay
+            <input name="bridge.command" placeholder="/opt/orangecar/carplay --transport wired" />
+          </label>
+          <label>Iniciar com o carro
+            <select name="bridge.autostart">
+              <option value="true">Sim</option>
+              <option value="false">Não</option>
+            </select>
+          </label>
+          <label>Endereço do espelhamento
+            <input name="mirror.url" placeholder="http://127.0.0.1:8000" />
+          </label>
+          <label>Chave da API do YouTube
+            <input name="youtube.api_key" type="password" placeholder="AIza…" autocomplete="off" />
+          </label>
+          <div class="actions">
+            <button class="btn primary" type="submit">Salvar</button>
+            <span class="hint" id="saveStatus"></span>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <nav class="rail" aria-label="Seções">
+      <button class="rail-btn active" data-tab="home"><span>⌂</span>Início</button>
+      <button class="rail-btn" data-tab="youtube"><span>▶</span>YouTube</button>
+      <button class="rail-btn" data-tab="mirror"><span>⧉</span>Espelhar</button>
+      <button class="rail-btn" data-tab="settings"><span>⚙</span>Ajustes</button>
+    </nav>
+
+    <div class="toast" id="toast" hidden></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
