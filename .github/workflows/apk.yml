@@ -24,8 +24,8 @@ jobs:
       - name: Conferir interface web
         run: node tools/check-web.mjs
 
-      - name: Conferir servidor Python
-        run: python3 -m py_compile server.py
+      - name: Testar ponte nativa
+        run: node tools/test-native.mjs
 
       - name: Java 17
         uses: actions/setup-java@v4
