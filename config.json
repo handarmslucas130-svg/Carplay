@@ -1,0 +1,33 @@
+{
+  "app": {
+    "title": "HB20S CarPlay Bridge",
+    "host": "127.0.0.1",
+    "port": 3001
+  },
+  "bridge": {
+    "engine": "auto",
+    "command": [],
+    "workdir": "/opt/orangecar",
+    "transport": "wired",
+    "autostart": true,
+    "env": {},
+    "connected_pattern": "(?i)(carplay .*(started|active)|session up|link up)"
+  },
+  "mirror": {
+    "url": "http://127.0.0.1:8000",
+    "start_command": [],
+    "stop_command": []
+  },
+  "youtube": {
+    "api_key": "",
+    "region": "BR",
+    "favorites": [
+      { "id": "jfKfPfyJRdk", "title": "lofi hip hop radio" },
+      { "id": "21X5lGlDOfg", "title": "NASA ao vivo" }
+    ]
+  },
+  "ui": {
+    "screen": "1280x480",
+    "rotate": 0
+  }
+}

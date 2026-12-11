@@ -96,7 +96,15 @@
               <option value="wireless">Bluetooth + Wi-Fi</option>
             </select>
           </label>
-          <label data-pi>Comando do motor CarPlay
+          <label data-pi>Motor CarPlay
+            <select name="bridge.engine" id="engineSelect">
+              <option value="auto">Automático (detectar)</option>
+              <option value="manual">Comando manual</option>
+              <option value="off">Desligado</option>
+            </select>
+          </label>
+          <p class="hint" id="engineHint" data-pi></p>
+          <label data-pi data-engine-manual hidden>Comando do motor CarPlay
             <input name="bridge.command" placeholder="/opt/orangecar/carplay --transport wired" />
           </label>
           <label>Iniciar com o carro
