@@ -1,117 +1,83 @@
-# CarPlay Bridge
+# CarPlay Bridge (Android)
 
-Interface de tela para a central do HB20S. Roda numa placa Linux (Raspberry Pi ou
-Orange Pi) ligada na porta USB do carro. A placa se passa por um iPhone, e a central
-mostra a tela dela.
+App para a tela do carro. **Tudo roda no próprio aparelho Android.** A interface fica
+dentro do APK e o Android responde as chamadas pela ponte `AndroidBridge`. Não precisa
+de placa Raspberry Pi, de servidor nem de rede local.
 
-O projeto tem duas partes:
+## O que o app faz
 
-- **App da placa** (`server.py` + `web/`): serve a interface, inicia a sessão CarPlay sozinho e religa se cair.
-- **App Android** (`android/`): mostra a mesma interface no celular ou numa central Android, ligado à placa pela rede local.
+- **YouTube** na tela, com busca e atalhos salvos.
+- **Espelhamento** de outra tela por um endereço de rede, se você tiver um servidor de tela.
+- **Ajustes** para a chave da API do YouTube e o endereço do espelhamento.
+- **Diagnóstico** com o log do app.
+- Abre **sozinho** quando o aparelho liga, em tela cheia, e pode ser definido como a tela inicial.
 
-O APK é compilado pelo GitHub Actions. Veja **Baixar o APK** abaixo.
+## O que o app NÃO faz
 
-## O que este projeto NÃO faz
+**O APK não faz o carro mostrar o celular como CarPlay.** Isso exige que o aparelho se
+apresente como um iPhone na porta USB e passe pela autenticação da Apple. Android não
+tem esse modo disponível para um app comum. Não há código que resolva isso por APK.
 
-- Não instala nada na central do carro. A central não tem porta de rede nem aceita apps.
-- Não quebra o bloqueio de vídeo do CarPlay. O vídeo é a tela da **placa**, não do iPhone.
-- Não fala o protocolo CarPlay sozinho. Quem faz o link é um motor externo, de código aberto.
-
-O motor é o **OrangeCar** (github.com/sbuysse/orangecar) ou o **carplayd**
-(github.com/r58Playz/carplayd). O app chama o binário e lê o log dele. Sem um deles,
-o app roda em modo simulado.
-
-O APK **não** transforma um celular em iPhone. Android não tem o modo dispositivo USB
-nem a autenticação que o CarPlay exige. O APK é a tela de controle da placa.
-
-## Hardware
-
-| Item | Observação |
-| --- | --- |
-| Orange Pi 5 Plus (8 GB) | Caminho mais testado pelo OrangeCar |
-| Raspberry Pi 4 / 5 | Alternativa, depende do motor |
-| Cartão microSD 32 GB | Sistema e cache |
-| Fonte 12V → 5V 3A | Ligada na tomada 12V do carro |
-| Cabo USB-C de dados | OTG, com suporte a modo device |
-
-## Instalar na placa
-
-```bash
-sudo ./install.sh pi
-```
-
-O instalador copia o app para `/opt/carplay-bridge`, cria
-`/etc/carplay-bridge/config.json`, instala o serviço `carplay-bridge.service` e põe o
-Chromium em kiosk no autostart do desktop.
-
-Depois abra `http://127.0.0.1:3001`, vá em **Ajustes** e preencha o comando do motor:
-
-```
-/opt/orangecar/carplay --transport wired
-```
-
-Reinicie com `sudo systemctl restart carplay-bridge`.
+Se o seu carro só aceita CarPlay por cabo, a tela do carro continua mostrando o iPhone.
+O app trabalha na tela do próprio aparelho Android (central Android, tablet ou celular).
 
 ## Baixar o APK
 
-Abra **Actions → APK → último build verde → Artifacts → CarPlayBridge-apk**:
+Actions → APK → último build verde → Artifacts → **CarPlayBridge-apk**:
 
 https://github.com/handarmslucas130-svg/Carplay/actions
 
-O APK também é gerado na raiz do build como `dist/CarPlayBridge.apk`.
+O workflow roda com **Node.js 24** (`actions/setup-node` com `node-version: '24'`) e
+`package.json` pede `"node": ">=24"`. Ele confere a interface, testa a ponte nativa,
+compila com Gradle 8.7 e publica o APK.
 
-Para preparar o build você mesmo:
+## Instalar e usar
+
+1. Instale `CarPlayBridge.apk` no aparelho.
+2. Abra o app. Ele já entra em tela cheia.
+3. Vá em **Ajustes**, cole a chave da API do YouTube e salve.
+4. Para o espelhamento, preencha o endereço do servidor de tela.
+
+Para deixar o app como tela inicial do aparelho, use **Configurações → Tela inicial** e
+escolha CarPlay Bridge.
+
+### Chave da API do YouTube
+
+1. Abra o Google Cloud Console e crie um projeto.
+2. Ative **YouTube Data API v3**.
+3. Crie uma chave de API e cole em Ajustes.
+
+Sem chave, a busca fica desligada e só os atalhos salvos aparecem.
+
+## Compilar você mesmo
 
 ```bash
 node tools/check-web.mjs      # Node 24 ou superior
+node tools/test-native.mjs
 cd android && gradle assembleDebug
 ```
 
-## Usar o APK
+O APK sai em `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-1. Instale o APK no celular ou na central Android.
-2. Digite o endereço da placa, por exemplo `192.168.1.50:3001`.
-3. Toque em **Salvar e conectar**.
-4. Para trocar o endereço depois, segure o dedo na tela.
+## Estrutura
 
-O celular e a placa precisam estar na mesma rede.
-
-## Como o app sabe que o carro conectou
-
-O app lê a saída do motor. Quando uma linha bate com `bridge.connected_pattern`
-(padrão: `carplay ... started`, `session up`, `link up`), o estado vira **Sessão ativa**.
-Ajuste o padrão para o texto que o seu motor imprime.
-
-## Sem fio (Bluetooth)
-
-Troque em Ajustes o transporte para **Bluetooth + Wi-Fi**. O app exporta
-`CARPLAY_TRANSPORT=wireless` para o motor. O link sem fio depende do motor e do
-adaptador Bluetooth da placa. Teste o cabo primeiro.
-
-## YouTube
-
-A busca usa a YouTube Data API v3. Crie uma chave no Google Cloud Console e salve
-em **Ajustes**. Sem chave, o app mostra só os atalhos salvos (`youtube.favorites`).
-
-## Espelhamento
-
-O app abre a página de um servidor local de tela, o **ws-scrcpy**:
-
-```bash
-npx ws-scrcpy                       # escuta em http://127.0.0.1:8000
-adb connect 192.168.1.x:5555        # celular com depuração USB sem fio
-```
-
-Ajuste o endereço em Ajustes. Para iniciar junto, ponha os comandos em
-`mirror.start_command` e `mirror.stop_command` no `config.json`.
+| Caminho | O que é |
+| --- | --- |
+| `web/` | Interface, vira asset do APK |
+| `web/native.js` | Ponte entre a interface e o Java |
+| `android/app/src/main/java/.../AppBridge.java` | Status, ajustes, YouTube e log |
+| `android/app/src/main/java/.../MainActivity.java` | WebView em tela cheia |
+| `android/app/src/main/java/.../BootReceiver.java` | Abre o app no boot |
+| `tools/` | Conferência e teste com Node 24 |
+| `server.py`, `install.sh`, `systemd/` | Versão antiga para placa Linux. Não é usada no APK |
 
 ## Segurança
 
 Vídeo em movimento é infração de trânsito. Use YouTube com o carro parado ou para os
-passageiros. O app não tem trava de movimento: a responsabilidade é do motorista.
+passageiros.
 
 ## Estado do teste
 
-O servidor, a interface e as rotas foram executados em modo simulado. O link CarPlay
-real **não foi testado**: não há placa nem central HB20 aqui. O primeiro teste no carro
-é seu, e a aba Diagnóstico mostra onde o motor parou.
+A interface e a ponte nativa foram executados e testados no Node 24, e o APK compila no
+GitHub Actions. **Não instalei o APK em um aparelho**: o download do artefato pede login
+no GitHub. O primeiro teste no aparelho é seu.
